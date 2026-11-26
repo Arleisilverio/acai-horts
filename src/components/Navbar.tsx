@@ -14,6 +14,8 @@ import {
   Camera,
   MessageSquare,
   Monitor,
+  Package,
+  Bike,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useAuth } from '../context/AuthContext';
@@ -23,14 +25,16 @@ import { UserProfileModal } from './UserProfileModal';
 interface NavbarProps {
   cartItemCount: number;
   activeOrdersCount: number;
-  currentView: 'store' | 'admin' | 'totem';
-  onToggleView: (view: 'store' | 'admin' | 'totem') => void;
+  myActiveOrdersCount?: number;
+  currentView: 'store' | 'admin' | 'totem' | 'tracking' | 'driver';
+  onToggleView: (view: 'store' | 'admin' | 'totem' | 'tracking' | 'driver') => void;
   onOpenCart: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   cartItemCount,
   activeOrdersCount,
+  myActiveOrdersCount = 0,
   currentView,
   onToggleView,
   onOpenCart,
@@ -44,7 +48,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     setPosMode,
     totalOrderMessagesCount,
   } = useStore();
-  const { currentUser, isSuperAdmin, isStoreStaff, canEditStore, logout } = useAuth();
+  const { currentUser, isSuperAdmin, isStoreStaff, isDeliveryDriver, canEditStore, logout } = useAuth();
   const isEditMode = rawIsEditMode && canEditStore;
 
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -199,6 +203,21 @@ export const Navbar: React.FC<NavbarProps> = ({
               Combos Prontos
             </a>
           )}
+          <button
+            type="button"
+            onClick={() => onToggleView('tracking')}
+            className={`flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              currentView === 'tracking' ? 'text-purple-300 font-bold' : 'hover:text-white'
+            }`}
+          >
+            <Package className="w-4 h-4 text-purple-400" />
+            <span>Meus Pedidos</span>
+            {myActiveOrdersCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black animate-pulse">
+                {myActiveOrdersCount}
+              </span>
+            )}
+          </button>
         </nav>
 
         {/* Zone 3: Desktop Action Cluster */}
@@ -335,6 +354,22 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
+          {/* Switch to Delivery Driver Dashboard (visível apenas para entregadores) */}
+          {isDeliveryDriver && (
+            <button
+              onClick={() => onToggleView(currentView === 'driver' ? 'store' : 'driver')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
+                currentView === 'driver'
+                  ? 'bg-emerald-500 text-black border-emerald-400 shadow-md shadow-emerald-900/50'
+                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+              }`}
+              title="Abrir Painel Exclusivo de Entregas e Ganhos"
+            >
+              <Bike className="w-3.5 h-3.5" />
+              <span>{currentView === 'driver' ? 'Ver Vitrine' : 'Painel Entregas'}</span>
+            </button>
+          )}
+
           {/* Cart Trigger (Desktop) */}
           {currentView === 'store' && (
             <button
@@ -430,6 +465,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ? '🏪 Lojista'
                     : currentUser?.role === 'gerente'
                     ? '👔 Gerente'
+                    : currentUser?.role === 'entregador'
+                    ? '🛵 Entregador Parceiro'
                     : currentUser
                     ? '👤 Cliente'
                     : 'Não autenticado'}
@@ -489,7 +526,47 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>Combos Prontos</span>
               </a>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                onToggleView('tracking');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`col-span-2 p-3 rounded-xl border flex items-center justify-between cursor-pointer ${
+                currentView === 'tracking'
+                  ? 'bg-purple-600/25 border-purple-500 text-white'
+                  : 'bg-zinc-900 border-zinc-800 text-zinc-200 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-purple-400" />
+                <span>Acompanhar Meus Pedidos</span>
+              </span>
+              {myActiveOrdersCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black animate-pulse">
+                  {myActiveOrdersCount} ativo(s)
+                </span>
+              )}
+            </button>
           </div>
+
+          {/* Botão Painel do Entregador no Celular */}
+          {isDeliveryDriver && (
+            <button
+              type="button"
+              onClick={() => {
+                onToggleView(currentView === 'driver' ? 'store' : 'driver');
+                setIsMobileMenuOpen(false);
+              }}
+              className="w-full p-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+            >
+              <Bike className="w-4 h-4" />
+              <span>
+                {currentView === 'driver' ? 'Voltar para a Vitrine' : '🛵 Abrir Painel de Entregas & Ganhos'}
+              </span>
+            </button>
+          )}
 
           {/* Seção Operacional da Loja no Celular (Staff) */}
           {isStoreStaff && (
@@ -627,6 +704,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         onLoginSuccess={(role) => {
           if (role === 'super_admin' || role === 'lojista' || role === 'gerente') {
             onToggleView('admin');
+          } else if (role === 'entregador') {
+            onToggleView('driver');
           } else {
             onToggleView('store');
           }
