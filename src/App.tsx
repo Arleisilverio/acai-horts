@@ -45,6 +45,18 @@ export default function App() {
     } catch {}
   }, [cart]);
 
+  // Limpa estados da tela e redireciona para a vitrine imediatamente ao fazer logout
+  useEffect(() => {
+    const handleUserLogout = () => {
+      setCurrentView('store');
+      setCart([]);
+      setIsCartOpen(false);
+      setIsCheckoutOpen(false);
+    };
+    window.addEventListener('acai:user-logout', handleUserLogout);
+    return () => window.removeEventListener('acai:user-logout', handleUserLogout);
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem('acai_orders', JSON.stringify(orders));

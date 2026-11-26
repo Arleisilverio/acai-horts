@@ -59,15 +59,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
-  // Current session
+  // Current session (inicia deslogado se não houver sessão salva)
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
     try {
       const saved = localStorage.getItem('acai_auth_user_v3');
       if (saved) return JSON.parse(saved);
-      // Padrão: inicializar logado como Super Admin Arlei para facilidade imediata de gestão
-      return INITIAL_USERS[0];
+      return null;
     } catch {
-      return INITIAL_USERS[0];
+      return null;
     }
   });
 
@@ -324,6 +323,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = () => {
     setCurrentUser(null);
+    try {
+      localStorage.removeItem('acai_auth_user_v3');
+      localStorage.removeItem('acai_cart');
+    } catch {}
+    if (supabase) {
+      supabase.auth.signOut().catch(() => {});
+    }
+    window.dispatchEvent(new CustomEvent('acai:user-logout'));
   };
 
   const updateCurrentUserAvatar = async (avatarUrl: string) => {

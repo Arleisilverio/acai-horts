@@ -81,18 +81,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
   }, [isOpen, posMode, isStoreStaff]);
 
-  // Sync user details if user logs in
+  // Sync user details if user logs in, and clear personal data when user logs out
   useEffect(() => {
     if (currentUser && !isStoreStaff) {
       setName(currentUser.name);
-      if (currentUser.phone) setPhone(currentUser.phone);
+      setPhone(currentUser.phone || '');
       if (currentUser.defaultAddress) {
-        setStreet(currentUser.defaultAddress.street);
-        setNumber(currentUser.defaultAddress.number);
-        if (currentUser.defaultAddress.reference) {
-          setReference(currentUser.defaultAddress.reference);
-        }
+        setStreet(currentUser.defaultAddress.street || '');
+        setNumber(currentUser.defaultAddress.number || '');
+        setReference(currentUser.defaultAddress.reference || '');
+      } else {
+        setStreet('');
+        setNumber('');
+        setReference('');
       }
+    } else if (!currentUser) {
+      setName('');
+      setPhone('');
+      setStreet('');
+      setNumber('');
+      setReference('');
+      setChangeFor('');
+      setConfirmedOrder(null);
+      setOrderType('delivery');
     }
   }, [currentUser, isStoreStaff]);
 

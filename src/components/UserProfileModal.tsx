@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, Camera, User, Mail, Phone, Crown, Shield, LogOut, Check, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
+import { X, Camera, User, Mail, Phone, LogOut, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { compressImageFile } from '../utils/imageCompressor';
 
@@ -18,6 +18,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
   const [saveSuccess, setSaveSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  React.useEffect(() => {
+    if (currentUser) {
+      setName(currentUser.name || '');
+      setPhone(currentUser.phone || '');
+    } else {
+      setName('');
+      setPhone('');
+    }
+  }, [currentUser]);
+
   if (!isOpen || !currentUser) return null;
 
   const firstName = currentUser.name.trim().split(' ')[0] || 'Usuário';
@@ -28,7 +38,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
 
     try {
       setIsUploading(true);
-      // Comprime a foto de perfil para uma resolução adequada (400x400) com alta qualidade e peso leve
       const compressed = await compressImageFile(file, 400, 400, 0.85);
       await updateCurrentUserAvatar(compressed);
       setSaveSuccess(true);
