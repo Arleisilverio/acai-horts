@@ -8,6 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isSuperAdmin: boolean;
   isStoreStaff: boolean; // super_admin, lojista ou gerente
+  isDeliveryDriver: boolean;
   canEditStore: boolean;
   login: (
     email: string,
@@ -110,6 +111,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 ? 'lojista'
                 : p.role === 'gerente'
                 ? 'gerente'
+                : p.role === 'entregador'
+                ? 'entregador'
                 : 'cliente',
             active: p.active !== false,
             createdAt: p.created_at || new Date().toISOString(),
@@ -205,11 +208,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentUser(found);
     const isStaffRole =
       found.role === 'super_admin' || found.role === 'lojista' || found.role === 'gerente';
+    const isDriverRole = found.role === 'entregador';
     return {
       success: true,
       role: found.role,
       message: isStaffRole
         ? `Olá, ${found.name}! Encaminhando para o Painel de Gestão...`
+        : isDriverRole
+        ? `Olá, ${found.name}! Abrindo seu Painel de Entregas...`
         : `Bem-vindo(a), ${found.name}!`,
     };
   };
@@ -465,6 +471,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentUser.role === 'gerente')
   );
 
+  const isDeliveryDriver = Boolean(
+    currentUser && currentUser.active && currentUser.role === 'entregador'
+  );
+
   const canEditStore = Boolean(
     currentUser &&
       currentUser.active &&
@@ -479,6 +489,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: Boolean(currentUser),
         isSuperAdmin,
         isStoreStaff,
+        isDeliveryDriver,
         canEditStore,
         login,
         resetPassword,

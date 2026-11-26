@@ -9,7 +9,7 @@ interface OrderChatModalProps {
   order: Order | null;
   isOpen: boolean;
   onClose: () => void;
-  currentUserRole?: 'lojista' | 'cliente';
+  currentUserRole?: 'lojista' | 'cliente' | 'entregador';
   senderName?: string;
 }
 
@@ -18,6 +18,13 @@ const QUICK_MESSAGES_STAFF = [
   'Seu açaí está pronto para retirada no balcão! 🛍️',
   'O entregador acabou de sair com o seu pedido! 🛵',
   'Precisamos confirmar uma informação dos seus complementos, pode nos responder aqui?',
+];
+
+const QUICK_MESSAGES_DRIVER = [
+  'Olá! Já estou a caminho com o seu açaí! 🛵',
+  'Chego em 2 minutinhos no seu endereço!',
+  '🔔 Estou aqui na frente / portaria aguardando você receber!',
+  'Pode me confirmar um ponto de referência ou número da casa?',
 ];
 
 const QUICK_MESSAGES_CLIENT = [
@@ -72,7 +79,11 @@ export const OrderChatModal: React.FC<OrderChatModalProps> = ({
   };
 
   const quickMessages =
-    currentUserRole === 'lojista' ? QUICK_MESSAGES_STAFF : QUICK_MESSAGES_CLIENT;
+    currentUserRole === 'lojista'
+      ? QUICK_MESSAGES_STAFF
+      : currentUserRole === 'entregador'
+      ? QUICK_MESSAGES_DRIVER
+      : QUICK_MESSAGES_CLIENT;
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -101,9 +112,9 @@ export const OrderChatModal: React.FC<OrderChatModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-zinc-400">
-                {currentUserRole === 'lojista'
+                {currentUserRole === 'lojista' || currentUserRole === 'entregador'
                   ? `Cliente: ${order.customer.name}`
-                  : `Conversando com a Equipe do Açaí`}
+                  : `Conversando com a Loja / Entregador`}
               </p>
             </div>
           </div>

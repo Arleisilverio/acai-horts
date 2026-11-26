@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'lojista' | 'gerente' | 'cliente';
+export type UserRole = 'super_admin' | 'lojista' | 'gerente' | 'entregador' | 'cliente';
 
 export interface UserProfile {
   id: string;
@@ -6,10 +6,11 @@ export interface UserProfile {
   email: string;
   phone?: string;
   role: UserRole;
-  storeAccessId?: string;
+  storeAccessId?: string; // ID da loja vinculada
   active: boolean;
   createdAt: string;
   avatarUrl?: string;
+  // Campos de endereço para cliente (estilo iFood delivery)
   defaultAddress?: {
     street: string;
     number: string;
@@ -85,7 +86,13 @@ export interface CustomAcaiItem {
   quantity: number;
 }
 
-export type OrderStatus = 'novo' | 'em_preparo' | 'em_entrega' | 'entregue' | 'cancelado';
+export type OrderStatus =
+  | 'novo'
+  | 'em_preparo'
+  | 'em_entrega'
+  | 'entregador_chegou'
+  | 'entregue'
+  | 'cancelado';
 export type PaymentMethod = 'pix' | 'cartao_credito' | 'cartao_debito' | 'dinheiro';
 export type OrderType = 'delivery' | 'retirada' | 'balcao';
 
@@ -100,7 +107,7 @@ export interface Neighborhood {
 export interface OrderMessage {
   id: string;
   orderId: string;
-  senderRole: 'lojista' | 'cliente';
+  senderRole: 'lojista' | 'cliente' | 'entregador';
   senderName: string;
   message: string;
   createdAt: string;
@@ -113,6 +120,10 @@ export interface Order {
   customerId?: string;
   isTotem?: boolean;
   totemPassword?: string;
+  driverId?: string;
+  driverName?: string;
+  driverPayout?: number;
+  deliveredAt?: string;
   customer: {
     name: string;
     phone: string;

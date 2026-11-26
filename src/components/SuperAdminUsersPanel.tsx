@@ -13,6 +13,7 @@ import {
   Crown,
   Search,
   Key,
+  Bike,
 } from 'lucide-react';
 
 export const SuperAdminUsersPanel: React.FC = () => {
@@ -75,6 +76,13 @@ export const SuperAdminUsersPanel: React.FC = () => {
           <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-blue-500/20 text-blue-300 border border-blue-500/30 flex items-center gap-1 w-fit">
             <Shield className="w-3 h-3 text-blue-400" />
             <span>Gerente (Operação)</span>
+          </span>
+        );
+      case 'entregador':
+        return (
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 w-fit">
+            <Bike className="w-3 h-3 text-emerald-400" />
+            <span>Entregador Parceiro</span>
           </span>
         );
       default:
@@ -192,6 +200,7 @@ export const SuperAdminUsersPanel: React.FC = () => {
                         >
                           <option value="lojista">Lojista (Pode Editar Tudo)</option>
                           <option value="gerente">Gerente (Pedidos & PDV)</option>
+                          <option value="entregador">🛵 Entregador (Painel de Rotas)</option>
                           <option value="cliente">Cliente Delivery</option>
                         </select>
                       )}
@@ -322,6 +331,7 @@ export const SuperAdminUsersPanel: React.FC = () => {
               >
                 <option value="lojista">Lojista (Acesso Total: Editar Página, Preços, Estoque e Financeiro)</option>
                 <option value="gerente">Gerente (Acesso Operacional: PDV, Pedidos e Cozinha)</option>
+                <option value="entregador">🛵 Entregador Parceiro (Painel Exclusivo de Rotas e Ganhos)</option>
               </select>
             </div>
 
