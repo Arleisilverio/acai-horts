@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { SuperAdminUsersPanel } from './SuperAdminUsersPanel';
 import { OrderChatModal } from './OrderChatModal';
 import { printOrderReceipt } from '../utils/printReceipt';
+import { compressImageFile } from '../utils/imageCompressor';
 import {
   TrendingUp,
   TrendingDown,
@@ -37,6 +38,8 @@ import {
   Shield,
   Crown,
   MessageSquare,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -1478,30 +1481,57 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
 
                 {/* Banner de Capa da Loja */}
-                <div className="sm:col-span-2 p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <span>Link (URL) do Banner de Capa da Loja</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEditMode(true);
-                        onBackToStore();
-                        setTimeout(() => {
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }, 100);
-                      }}
-                      className="text-[11px] text-amber-300 hover:underline font-bold cursor-pointer"
+                <div className="sm:col-span-2 p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-bold text-white flex items-center gap-1.5">
+                        <Camera className="w-4 h-4 text-amber-400" />
+                        <span>Banner de Capa da Loja</span>
+                      </label>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">
+                        Envie uma foto direto da galeria do celular ou do computador, ou cole um link abaixo.
+                      </p>
+                    </div>
+                    <label
+                      htmlFor="admin-banner-upload-input"
+                      className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-lg transition shrink-0 select-none"
                     >
-                      Trocar Foto na Capa da Vitrine →
-                    </button>
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Enviar Foto (Galeria / PC)</span>
+                    </label>
+                    <input
+                      id="admin-banner-upload-input"
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const compressed = await compressImageFile(file, 1400, 700, 0.85);
+                          updateStoreSettings({ coverImageUrl: compressed });
+                        } catch {
+                          alert('Não foi possível carregar esta imagem. Tente outro arquivo.');
+                        } finally {
+                          e.target.value = '';
+                        }
+                      }}
+                    />
                   </div>
+                  {storeSettings.coverImageUrl && (
+                    <div className="relative h-28 w-full rounded-xl overflow-hidden border border-zinc-800 bg-zinc-900">
+                      <img
+                        src={storeSettings.coverImageUrl}
+                        alt="Preview do Banner"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
                   <input
                     type="text"
                     value={storeSettings.coverImageUrl}
                     onChange={(e) => updateStoreSettings({ coverImageUrl: e.target.value })}
-                    placeholder="https://exemplo.com/banner.jpg ou /images/..."
+                    placeholder="https://exemplo.com/banner.jpg ou envie uma foto acima..."
                     className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
                   />
                 </div>
