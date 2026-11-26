@@ -81,18 +81,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {}
   }, [currentUser]);
 
-  // Sync users with Supabase profiles table if available
+  // Sync users with Supabase acai_users table if available
   useEffect(() => {
     if (!supabase) return;
 
     async function syncProfiles() {
       try {
-        const { data } = await supabase!.from('profiles').select('*');
+        const { data } = await supabase!.from('acai_users').select('*');
         if (data && data.length > 0) {
           // Merge remote profiles
           const merged: UserProfile[] = data.map((p: any) => ({
             id: p.id,
-            name: p.full_name || p.name || 'Usuário',
+            name: p.name || p.full_name || 'Usuário',
             email: p.email || '',
             phone: p.phone,
             role:
@@ -108,6 +108,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             active: p.active !== false,
             createdAt: p.created_at || new Date().toISOString(),
             avatarUrl: p.avatar_url || undefined,
+            defaultAddress: p.default_address || undefined,
           }));
 
           // Garante que o Super Admin Arlei esteja sempre presente
@@ -118,7 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUsersList(merged);
         }
       } catch (err) {
-        console.warn('Profiles fetch error, using local accounts:', err);
+        console.warn('acai_users fetch error, using local accounts:', err);
       }
     }
 
@@ -208,15 +209,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Salva no Supabase se disponível
     if (supabase) {
       supabase
-        .from('profiles')
-        .upsert({
-          id: newCustomer.id,
-          email: newCustomer.email,
-          full_name: newCustomer.name,
-          phone: newCustomer.phone,
-          role: 'cliente',
-          active: true,
-        })
+        .from('acai_users')
+        .upsert(
+          {
+            id: newCustomer.id,
+            email: newCustomer.email,
+            name: newCustomer.name,
+            phone: newCustomer.phone,
+            role: 'cliente',
+            active: true,
+            default_address: newCustomer.defaultAddress || null,
+          },
+          { onConflict: 'email' }
+        )
         .then();
     }
 
@@ -239,9 +244,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (supabase) {
       try {
         await supabase
-          .from('profiles')
-          .update({ avatar_url: avatarUrl })
-          .eq('id', currentUser.id);
+          .from('acai_users')
+          .upsert(
+            {
+              id: updated.id,
+              name: updated.name,
+              email: updated.email,
+              phone: updated.phone,
+              role: updated.role,
+              active: updated.active,
+              avatar_url: avatarUrl,
+            },
+            { onConflict: 'email' }
+          );
       } catch (e) {
         console.warn('Erro ao salvar avatar no Supabase:', e);
       }
@@ -257,13 +272,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (supabase) {
       try {
         await supabase
-          .from('profiles')
-          .update({
-            full_name: updated.name,
-            phone: updated.phone,
-            avatar_url: updated.avatarUrl,
-          })
-          .eq('id', currentUser.id);
+          .from('acai_users')
+          .upsert(
+            {
+              id: updated.id,
+              name: updated.name,
+              email: updated.email,
+              phone: updated.phone,
+              role: updated.role,
+              active: updated.active,
+              avatar_url: updated.avatarUrl,
+              default_address: updated.defaultAddress || null,
+            },
+            { onConflict: 'email' }
+          );
       } catch (e) {
         console.warn('Erro ao atualizar perfil no Supabase:', e);
       }
@@ -280,15 +302,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (supabase) {
       supabase
-        .from('profiles')
-        .upsert({
-          id: newUser.id,
-          email: newUser.email,
-          full_name: newUser.name,
-          phone: newUser.phone,
-          role: newUser.role,
-          active: newUser.active,
-        })
+        .from('acai_users')
+        .upsert(
+          {
+            id: newUser.id,
+            email: newUser.email,
+            name: newUser.name,
+            phone: newUser.phone,
+            role: newUser.role,
+            active: newUser.active,
+          },
+          { onConflict: 'email' }
+        )
         .then();
     }
   };
@@ -310,7 +335,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     if (supabase) {
-      supabase.from('profiles').update({ role, active }).eq('id', userId).then();
+      supabase.from('acai_users').update({ role, active }).eq('id', userId).then();
     }
   };
 
@@ -323,7 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     if (supabase) {
-      supabase.from('profiles').delete().eq('id', userId).then();
+      supabase.from('acai_users').delete().eq('id', userId).then();
     }
   };
 

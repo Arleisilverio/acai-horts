@@ -177,14 +177,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     async function loadCloudData() {
       try {
-        // Tentar tabela com prefixo acai_ ou padrão
         const { data: remoteSettings } = await supabase!
           .from('acai_store_settings')
           .select('*')
           .single();
 
         if (remoteSettings) {
-          // map snake_case to camelCase
           setStoreSettings((prev) => ({
             ...prev,
             storeName: remoteSettings.store_name || prev.storeName,
@@ -199,13 +197,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             heroCardTitle: remoteSettings.hero_card_title || prev.heroCardTitle,
             heroCardSubtitle: remoteSettings.hero_card_subtitle || prev.heroCardSubtitle,
             logoEmoji: remoteSettings.logo_emoji || prev.logoEmoji,
-            logoImageUrl: remoteSettings.logo_image_url || prev.logoImageUrl,
+            logoImageUrl: remoteSettings.logo_image_url ?? prev.logoImageUrl,
             phone: remoteSettings.phone || prev.phone,
             address: remoteSettings.address || prev.address,
             openingHours: remoteSettings.opening_hours || prev.openingHours,
             pixKey: remoteSettings.pix_key || prev.pixKey,
             monthlyGoal: remoteSettings.monthly_goal || prev.monthlyGoal,
+            autoPrintOrders: remoteSettings.auto_print_orders ?? prev.autoPrintOrders,
           }));
+        }
+
+        const { data: remoteSizes } = await supabase!.from('acai_cup_sizes').select('*');
+        if (remoteSizes && remoteSizes.length > 0) {
+          setCupSizes(
+            remoteSizes.map((s: any) => ({
+              id: s.id,
+              name: s.name,
+              volume: s.volume,
+              basePrice: parseFloat(s.base_price),
+              includedComplementsCount: s.included_complements_count,
+              heightClass: s.height_class || 'h-80',
+              badge: s.badge || undefined,
+              stock: s.stock,
+              available: s.available,
+            }))
+          );
+        }
+
+        const { data: remoteBases } = await supabase!.from('acai_base_options').select('*');
+        if (remoteBases && remoteBases.length > 0) {
+          setBaseOptions(
+            remoteBases.map((b: any) => ({
+              id: b.id,
+              name: b.name,
+              description: b.description || '',
+              color: b.color || '#380B44',
+              accentColor: b.accent_color || '#5C1D6E',
+              extraPrice: parseFloat(b.extra_price || 0),
+              stock: b.stock,
+              available: b.available,
+            }))
+          );
         }
 
         const { data: remoteComps } = await supabase!.from('acai_complements').select('*');
@@ -223,6 +255,59 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               iconEmoji: c.icon_emoji,
               stock: c.stock,
               available: c.available,
+            }))
+          );
+        }
+
+        const { data: remoteCombos } = await supabase!.from('acai_combos').select('*');
+        if (remoteCombos && remoteCombos.length > 0) {
+          setCombos(
+            remoteCombos.map((cb: any) => ({
+              id: cb.id,
+              title: cb.title,
+              badge: cb.badge || '',
+              badgeColor: cb.badge_color || 'bg-pink-500/20 text-pink-300 border-pink-500/30',
+              description: cb.description || '',
+              sizeId: cb.size_id || '500ml',
+              baseId: cb.base_id || 'tradicional',
+              complementIds: Array.isArray(cb.complement_ids) ? cb.complement_ids : [],
+              price: parseFloat(cb.price),
+              icon: cb.icon || '🍧',
+              stock: cb.stock,
+              available: cb.available,
+            }))
+          );
+        }
+
+        const { data: remoteNeighs } = await supabase!.from('acai_neighborhoods').select('*');
+        if (remoteNeighs && remoteNeighs.length > 0) {
+          setNeighborhoods(
+            remoteNeighs.map((n: any) => ({
+              id: n.id,
+              name: n.name,
+              fee: parseFloat(n.fee),
+              estimatedMinutes: n.estimated_minutes || '30-40 min',
+              active: n.active !== false,
+            }))
+          );
+        }
+
+        const { data: remoteTxs } = await supabase!
+          .from('acai_financial_transactions')
+          .select('*')
+          .order('date', { ascending: false });
+        if (remoteTxs && remoteTxs.length > 0) {
+          setTransactions(
+            remoteTxs.map((t: any) => ({
+              id: t.id,
+              type: t.type,
+              category: t.category,
+              description: t.description,
+              amount: parseFloat(t.amount),
+              date: t.date,
+              paymentMethod: t.payment_method,
+              status: t.status,
+              orderId: t.order_id,
             }))
           );
         }
@@ -266,6 +351,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           opening_hours: next.openingHours,
           pix_key: next.pixKey,
           monthly_goal: next.monthlyGoal,
+          auto_print_orders: next.autoPrintOrders !== false,
         };
 
         supabase.from('acai_store_settings').upsert(payload).then();
@@ -284,7 +370,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (updated.stock === 0) updated.available = false;
         }
         if (supabase) {
-          supabase.from('cup_sizes').upsert(updated).then();
+          supabase
+            .from('acai_cup_sizes')
+            .upsert({
+              id: updated.id,
+              name: updated.name,
+              volume: updated.volume,
+              base_price: updated.basePrice,
+              included_complements_count: updated.includedComplementsCount,
+              height_class: updated.heightClass,
+              badge: updated.badge,
+              stock: updated.stock,
+              available: updated.available,
+            })
+            .then();
         }
         return updated;
       })
@@ -294,14 +393,27 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addCupSize = (size: CupSize) => {
     setCupSizes((prev) => [...prev, size]);
     if (supabase) {
-      supabase.from('cup_sizes').upsert(size).then();
+      supabase
+        .from('acai_cup_sizes')
+        .upsert({
+          id: size.id,
+          name: size.name,
+          volume: size.volume,
+          base_price: size.basePrice,
+          included_complements_count: size.includedComplementsCount,
+          height_class: size.heightClass,
+          badge: size.badge,
+          stock: size.stock,
+          available: size.available,
+        })
+        .then();
     }
   };
 
   const deleteCupSize = (id: string) => {
     setCupSizes((prev) => prev.filter((s) => s.id !== id));
     if (supabase) {
-      supabase.from('cup_sizes').delete().eq('id', id).then();
+      supabase.from('acai_cup_sizes').delete().eq('id', id).then();
     }
   };
 
@@ -315,7 +427,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           if (updated.stock === 0) updated.available = false;
         }
         if (supabase) {
-          supabase.from('base_options').upsert(updated).then();
+          supabase
+            .from('acai_base_options')
+            .upsert({
+              id: updated.id,
+              name: updated.name,
+              description: updated.description,
+              color: updated.color,
+              accent_color: updated.accentColor,
+              extra_price: updated.extraPrice || 0,
+              stock: updated.stock,
+              available: updated.available,
+            })
+            .then();
         }
         return updated;
       })
@@ -325,14 +449,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addBaseOption = (base: BaseOption) => {
     setBaseOptions((prev) => [...prev, base]);
     if (supabase) {
-      supabase.from('base_options').upsert(base).then();
+      supabase
+        .from('acai_base_options')
+        .upsert({
+          id: base.id,
+          name: base.name,
+          description: base.description,
+          color: base.color,
+          accent_color: base.accentColor,
+          extra_price: base.extraPrice || 0,
+          stock: base.stock,
+          available: base.available,
+        })
+        .then();
     }
   };
 
   const deleteBaseOption = (id: string) => {
     setBaseOptions((prev) => prev.filter((b) => b.id !== id));
     if (supabase) {
-      supabase.from('base_options').delete().eq('id', id).then();
+      supabase.from('acai_base_options').delete().eq('id', id).then();
     }
   };
 
@@ -347,7 +483,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
         if (supabase) {
           supabase
-            .from('complements')
+            .from('acai_complements')
             .upsert({
               id: updated.id,
               name: updated.name,
@@ -355,6 +491,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               price: updated.price,
               cost_price: updated.costPrice,
               color: updated.color,
+              text_color: updated.textColor,
+              texture_type: updated.textureType,
+              icon_emoji: updated.iconEmoji,
               stock: updated.stock,
               available: updated.available,
             })
@@ -368,14 +507,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const addComplement = (complement: Complement) => {
     setComplements((prev) => [...prev, complement]);
     if (supabase) {
-      supabase.from('complements').upsert(complement).then();
+      supabase
+        .from('acai_complements')
+        .upsert({
+          id: complement.id,
+          name: complement.name,
+          category: complement.category,
+          price: complement.price,
+          cost_price: complement.costPrice,
+          color: complement.color,
+          text_color: complement.textColor,
+          texture_type: complement.textureType,
+          icon_emoji: complement.iconEmoji,
+          stock: complement.stock,
+          available: complement.available,
+        })
+        .then();
     }
   };
 
   const deleteComplement = (id: string) => {
     setComplements((prev) => prev.filter((c) => c.id !== id));
     if (supabase) {
-      supabase.from('complements').delete().eq('id', id).then();
+      supabase.from('acai_complements').delete().eq('id', id).then();
     }
   };
 
@@ -388,6 +542,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           updated.stock = Math.max(0, partial.stock);
           if (updated.stock === 0) updated.available = false;
         }
+        if (supabase) {
+          supabase
+            .from('acai_combos')
+            .upsert({
+              id: updated.id,
+              title: updated.title,
+              badge: updated.badge,
+              badge_color: updated.badgeColor,
+              description: updated.description,
+              size_id: updated.sizeId,
+              base_id: updated.baseId,
+              complement_ids: updated.complementIds,
+              price: updated.price,
+              icon: updated.icon,
+              stock: updated.stock,
+              available: updated.available,
+            })
+            .then();
+        }
         return updated;
       })
     );
@@ -395,24 +568,77 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const addCombo = (combo: ComboItem) => {
     setCombos((prev) => [...prev, combo]);
+    if (supabase) {
+      supabase
+        .from('acai_combos')
+        .upsert({
+          id: combo.id,
+          title: combo.title,
+          badge: combo.badge,
+          badge_color: combo.badgeColor,
+          description: combo.description,
+          size_id: combo.sizeId,
+          base_id: combo.baseId,
+          complement_ids: combo.complementIds,
+          price: combo.price,
+          icon: combo.icon,
+          stock: combo.stock,
+          available: combo.available,
+        })
+        .then();
+    }
   };
 
   const deleteCombo = (id: string) => {
     setCombos((prev) => prev.filter((cb) => cb.id !== id));
+    if (supabase) {
+      supabase.from('acai_combos').delete().eq('id', id).then();
+    }
   };
 
   const updateNeighborhood = (id: string, partial: Partial<Neighborhood>) => {
     setNeighborhoods((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, ...partial } : n))
+      prev.map((n) => {
+        if (n.id !== id) return n;
+        const updated = { ...n, ...partial };
+        if (supabase) {
+          supabase
+            .from('acai_neighborhoods')
+            .upsert({
+              id: updated.id,
+              name: updated.name,
+              fee: updated.fee,
+              estimated_minutes: updated.estimatedMinutes,
+              active: updated.active,
+            })
+            .then();
+        }
+        return updated;
+      })
     );
   };
 
   const addNeighborhood = (neighborhood: Neighborhood) => {
     setNeighborhoods((prev) => [...prev, neighborhood]);
+    if (supabase) {
+      supabase
+        .from('acai_neighborhoods')
+        .upsert({
+          id: neighborhood.id,
+          name: neighborhood.name,
+          fee: neighborhood.fee,
+          estimated_minutes: neighborhood.estimatedMinutes,
+          active: neighborhood.active,
+        })
+        .then();
+    }
   };
 
   const deleteNeighborhood = (id: string) => {
     setNeighborhoods((prev) => prev.filter((n) => n.id !== id));
+    if (supabase) {
+      supabase.from('acai_neighborhoods').delete().eq('id', id).then();
+    }
   };
 
   const addTransaction = (tx: Omit<FinancialTransaction, 'id'>) => {
@@ -422,18 +648,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
     setTransactions((prev) => [newTx, ...prev]);
     if (supabase) {
-      supabase.from('financial_transactions').insert(newTx).then();
+      supabase
+        .from('acai_financial_transactions')
+        .insert({
+          id: newTx.id,
+          type: newTx.type,
+          category: newTx.category,
+          description: newTx.description,
+          amount: newTx.amount,
+          date: newTx.date,
+          payment_method: newTx.paymentMethod,
+          status: newTx.status,
+          order_id: newTx.orderId,
+        })
+        .then();
     }
   };
 
   const updateTransaction = (id: string, partial: Partial<FinancialTransaction>) => {
     setTransactions((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...partial } : t))
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        const updated = { ...t, ...partial };
+        if (supabase) {
+          supabase
+            .from('acai_financial_transactions')
+            .update({
+              description: updated.description,
+              amount: updated.amount,
+              status: updated.status,
+              category: updated.category,
+            })
+            .eq('id', id)
+            .then();
+        }
+        return updated;
+      })
     );
   };
 
   const deleteTransaction = (id: string) => {
     setTransactions((prev) => prev.filter((t) => t.id !== id));
+    if (supabase) {
+      supabase.from('acai_financial_transactions').delete().eq('id', id).then();
+    }
   };
 
   const deductStockForOrder = (items: CustomAcaiItem[]) => {

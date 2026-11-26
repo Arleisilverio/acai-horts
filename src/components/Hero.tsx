@@ -65,15 +65,16 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
   const [uploading, setUploading] = useState(false);
   const [imageTarget, setImageTarget] = useState<'cover' | 'heroCard' | 'logo'>('cover');
 
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDirectFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: 'cover' | 'heroCard' | 'logo'
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
       setUploading(true);
-      const isBanner = imageTarget === 'cover';
+      const isBanner = target === 'cover';
       const compressed = await compressImageFile(
         file,
         isBanner ? 1400 : 800,
@@ -81,13 +82,13 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
         0.85
       );
 
-      if (imageTarget === 'cover') {
+      if (target === 'cover') {
         updateStoreSettings({ coverImageUrl: compressed });
         setShowCoverModal(false);
-      } else if (imageTarget === 'heroCard') {
+      } else if (target === 'heroCard') {
         updateStoreSettings({ heroCardImageUrl: compressed });
         setShowCoverModal(false);
-      } else if (imageTarget === 'logo') {
+      } else if (target === 'logo') {
         updateStoreSettings({ logoImageUrl: compressed });
         setShowLogoModal(false);
       }
@@ -124,12 +125,26 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
 
   return (
     <section className="relative overflow-hidden pb-12 border-b border-zinc-800/80">
-      {/* Hidden File Input for Local Photo Upload */}
+      {/* Dedicated File Inputs for Direct Gallery / PC Photo Upload */}
       <input
+        id="hero-cover-file-input"
         type="file"
-        ref={fileInputRef}
         accept="image/*"
-        onChange={handleFileUpload}
+        onChange={(e) => handleDirectFileUpload(e, 'cover')}
+        className="hidden"
+      />
+      <input
+        id="hero-card-file-input"
+        type="file"
+        accept="image/*"
+        onChange={(e) => handleDirectFileUpload(e, 'heroCard')}
+        className="hidden"
+      />
+      <input
+        id="hero-logo-file-input"
+        type="file"
+        accept="image/*"
+        onChange={(e) => handleDirectFileUpload(e, 'logo')}
         className="hidden"
       />
 
@@ -195,24 +210,34 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
             />
             <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/30 to-transparent" />
 
-            {/* Edit Cover Photo Button - Acessível diretamente para Lojistas e Administradores */}
+            {/* Edit Cover Photo Buttons - Abre direto a galeria do celular ou PC */}
             {canEditStore && (
-              <button
-                type="button"
-                onClick={() => openImageEditor('cover')}
-                className="absolute bottom-4 right-4 px-4 py-2 rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-2xl backdrop-blur-md transition-all cursor-pointer bg-amber-400 hover:bg-amber-300 text-black ring-2 ring-black/50 hover:scale-105"
-              >
-                <Camera className="w-4 h-4" />
-                <span>Trocar Banner de Capa</span>
-              </button>
+              <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="hero-cover-file-input"
+                  className="px-3.5 py-2 rounded-xl font-extrabold text-xs flex items-center gap-2 shadow-2xl backdrop-blur-md transition-all cursor-pointer bg-amber-400 hover:bg-amber-300 text-black ring-2 ring-black/50 hover:scale-105 select-none"
+                >
+                  <Camera className="w-4 h-4 shrink-0" />
+                  <span>{uploading ? 'Enviando...' : 'Trocar Banner (Galeria / PC)'}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openImageEditor('cover')}
+                  className="px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-2xl backdrop-blur-md transition-all cursor-pointer bg-zinc-900/90 hover:bg-zinc-800 text-white border border-zinc-700"
+                  title="Escolher modelo pronto ou colar link"
+                >
+                  <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Modelos / Link</span>
+                </button>
+              </div>
             )}
           </div>
 
           {/* Profile Info Bar under Cover */}
           <div className="px-5 sm:px-8 pb-6 relative">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14 relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14 relative z-10 pointer-events-none">
               {/* Avatar + Store Name & Verified Badge */}
-              <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-4 pointer-events-auto">
                 <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-tr from-purple-800 to-fuchsia-600 p-1 shadow-2xl border-4 border-zinc-900 shrink-0 group">
                   <div className="w-full h-full rounded-2xl bg-zinc-950 flex items-center justify-center overflow-hidden">
                     {storeSettings.logoImageUrl ? (
@@ -290,7 +315,7 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
               </div>
 
               {/* Quick Actions */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
                 <button
                   type="button"
                   onClick={onScrollToBuilder}
@@ -521,15 +546,24 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
               />
               <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/20 to-transparent" />
 
-              {isEditMode && canEditStore && (
-                <button
-                  type="button"
-                  onClick={() => openImageEditor('heroCard')}
-                  className="absolute top-4 right-4 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg cursor-pointer"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>Trocar Foto Destaque</span>
-                </button>
+              {canEditStore && (
+                <div className="absolute top-4 right-4 z-30 flex items-center gap-1.5">
+                  <label
+                    htmlFor="hero-card-file-input"
+                    className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg cursor-pointer select-none"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Trocar Foto Destaque</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => openImageEditor('heroCard')}
+                    className="p-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 text-white border border-zinc-700 shadow-lg cursor-pointer"
+                    title="Modelos ou Link"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                  </button>
+                </div>
               )}
 
               <div className="absolute bottom-5 left-5 right-5 p-4 rounded-2xl bg-zinc-900/85 backdrop-blur-md border border-white/10 flex items-center justify-between gap-2">
@@ -598,15 +632,13 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
                   <UploadCloud className="w-4 h-4" />
                   <span>1. Enviar do seu Aparelho (Upload)</span>
                 </label>
-                <button
-                  type="button"
-                  disabled={uploading}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 disabled:bg-purple-900 text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-950/50 transition-all"
+                <label
+                  htmlFor={imageTarget === 'cover' ? 'hero-cover-file-input' : 'hero-card-file-input'}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-950/50 transition-all select-none"
                 >
                   <Camera className="w-4 h-4" />
                   <span>{uploading ? 'Otimizando imagem...' : 'Selecionar Foto da Galeria ou Câmera'}</span>
-                </button>
+                </label>
               </div>
 
               {/* Opção 2: Colar Link da Internet */}
@@ -689,17 +721,13 @@ export const Hero: React.FC<HeroProps> = ({ onScrollToBuilder, onOpenAdmin }) =>
             />
             <div className="relative z-10 w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-6 space-y-4 shadow-2xl my-auto">
               <h3 className="text-lg font-black text-white">Editar Logo da Loja</h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setImageTarget('logo');
-                  fileInputRef.current?.click();
-                }}
-                className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              <label
+                htmlFor="hero-logo-file-input"
+                className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 cursor-pointer select-none"
               >
                 <Camera className="w-4 h-4" />
-                <span>Fazer Upload da Logo (Imagem)</span>
-              </button>
+                <span>Fazer Upload da Logo (Galeria / PC)</span>
+              </label>
 
               <div className="space-y-2 pt-2 border-t border-zinc-800">
                 <label className="text-xs font-semibold text-zinc-300 block">

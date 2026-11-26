@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CustomAcaiItem, Order, OrderStatus } from './types';
 import { INITIAL_SEED_ORDERS } from './data/menuData';
+import { supabase } from './lib/supabase';
 import { StoreProvider } from './context/StoreContext';
 import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
@@ -18,6 +19,7 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
+  // Cart state
   const [cart, setCart] = useState<CustomAcaiItem[]>(() => {
     try {
       const saved = localStorage.getItem('acai_cart');
@@ -27,6 +29,7 @@ export default function App() {
     }
   });
 
+  // Orders state
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
       const saved = localStorage.getItem('acai_orders');
@@ -47,6 +50,43 @@ export default function App() {
       localStorage.setItem('acai_orders', JSON.stringify(orders));
     } catch {}
   }, [orders]);
+
+  // Load and sync orders from Supabase acai_orders
+  useEffect(() => {
+    if (!supabase) return;
+
+    async function fetchRemoteOrders() {
+      try {
+        const { data } = await supabase!
+          .from('acai_orders')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (data && data.length > 0) {
+          setOrders(
+            data.map((o: any) => ({
+              id: o.id,
+              code: o.code,
+              createdAt: o.created_at,
+              customer: o.customer,
+              items: o.items,
+              subtotal: parseFloat(o.subtotal || 0),
+              deliveryFee: parseFloat(o.delivery_fee || 0),
+              total: parseFloat(o.total || 0),
+              paymentMethod: o.payment_method,
+              changeFor: o.change_for ? parseFloat(o.change_for) : undefined,
+              status: o.status,
+              isTotem: o.is_totem,
+              totemPassword: o.totem_password,
+            }))
+          );
+        }
+      } catch {}
+    }
+
+    fetchRemoteOrders();
+    const interval = setInterval(fetchRemoteOrders, 6000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleAddToCart = (item: CustomAcaiItem) => {
     setCart((prev) => {
@@ -93,6 +133,9 @@ export default function App() {
     setOrders((prev) =>
       prev.map((ord) => (ord.id === orderId ? { ...ord, status: newStatus } : ord))
     );
+    if (supabase) {
+      supabase.from('acai_orders').update({ status: newStatus }).eq('id', orderId).then();
+    }
   };
 
   const handleResetSeedData = () => {
@@ -122,6 +165,7 @@ export default function App() {
           />
         ) : (
           <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+            {/* Universal Top Navigation */}
             <Navbar
               cartItemCount={totalCartCount}
               activeOrdersCount={activeOrdersCount}
@@ -130,13 +174,19 @@ export default function App() {
               onOpenCart={() => setIsCartOpen(true)}
             />
 
+            {/* Main Content: Store or Admin Financial/PDV */}
             {currentView === 'store' ? (
               <main className="flex-1">
+                {/* Editable Store Header & Hero */}
                 <Hero
                   onScrollToBuilder={handleScrollToBuilder}
                   onOpenAdmin={() => setCurrentView('admin')}
                 />
+
+                {/* Interactive Cup Customizer with Live Price & Stock Editing */}
                 <CupBuilder onAddToCart={handleAddToCart} />
+
+                {/* Featured Ready-made Combos with Live Editing */}
                 <FeaturedCombos onSelectCombo={handleAddToCart} />
               </main>
             ) : (
@@ -150,6 +200,7 @@ export default function App() {
               </main>
             )}
 
+            {/* Slide-over Cart Drawer */}
             <CartDrawer
               isOpen={isCartOpen}
               onClose={() => setIsCartOpen(false)}
@@ -159,6 +210,7 @@ export default function App() {
               onOpenCheckout={() => setIsCheckoutOpen(true)}
             />
 
+            {/* Checkout & WhatsApp Order Modal */}
             <CheckoutModal
               isOpen={isCheckoutOpen}
               onClose={() => setIsCheckoutOpen(false)}
@@ -166,6 +218,7 @@ export default function App() {
               onOrderCompleted={handleOrderCompleted}
             />
 
+            {/* Clean Footer */}
             {currentView === 'store' && <Footer />}
           </div>
         )}
