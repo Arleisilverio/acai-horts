@@ -1,31 +1,39 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../context/AuthContext';
-import { X, User, Shield, Mail, Phone, MapPin, CheckCircle2, Lock, ArrowRight, UserPlus } from 'lucide-react';
+import { UserRole } from '../types';
+import { X, User, Mail, MapPin, Lock, UserPlus, KeyRound, ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultMode?: 'login' | 'register_customer';
+  defaultMode?: 'login' | 'register_customer' | 'forgot_password';
+  onLoginSuccess?: (role: UserRole) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   defaultMode = 'login',
+  onLoginSuccess,
 }) => {
-  const { login, registerCustomer, currentUser, logout } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register_customer'>(defaultMode);
+  const { login, resetPassword, registerCustomer, currentUser, logout } = useAuth();
+  const [mode, setMode] = useState<'login' | 'register_customer' | 'forgot_password'>(defaultMode);
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
+  // Forgot password state
+  const [resetEmail, setResetEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
   // Customer register form state
   const [custName, setCustName] = useState('');
   const [custEmail, setCustEmail] = useState('');
   const [custPhone, setCustPhone] = useState('');
+  const [custPassword, setCustPassword] = useState('');
   const [custStreet, setCustStreet] = useState('');
   const [custNumber, setCustNumber] = useState('');
   const [custNeighborhood, setCustNeighborhood] = useState('Centro');
@@ -35,19 +43,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
-
-  const handleQuickLoginAsArlei = async () => {
-    setLoading(true);
-    setMessage(null);
-    const res = await login('arleisilverio41@gmail.com');
-    setLoading(false);
-    if (res.success) {
-      setMessage({ text: res.message, type: 'success' });
-      setTimeout(() => onClose(), 800);
-    } else {
-      setMessage({ text: res.message, type: 'error' });
-    }
-  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +55,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (res.success) {
       setMessage({ text: res.message, type: 'success' });
-      setTimeout(() => onClose(), 800);
+      setTimeout(() => {
+        if (res.role && onLoginSuccess) {
+          onLoginSuccess(res.role);
+        }
+        onClose();
+      }, 650);
+    } else {
+      setMessage({ text: res.message, type: 'error' });
+    }
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) return;
+
+    setLoading(true);
+    setMessage(null);
+    const res = await resetPassword(resetEmail, newPassword);
+    setLoading(false);
+
+    if (res.success) {
+      setMessage({ text: res.message, type: 'success' });
+      setLoginEmail(resetEmail);
+      setTimeout(() => {
+        setMode('login');
+      }, 1200);
     } else {
       setMessage({ text: res.message, type: 'error' });
     }
@@ -92,7 +112,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     if (res.success) {
       setMessage({ text: res.message, type: 'success' });
-      setTimeout(() => onClose(), 800);
+      setTimeout(() => {
+        if (onLoginSuccess) {
+          onLoginSuccess('cliente');
+        }
+        onClose();
+      }, 650);
     } else {
       setMessage({ text: res.message, type: 'error' });
     }
@@ -107,7 +132,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
         transition={{ duration: 0.2 }}
-        className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl p-6 sm:p-8 z-10 my-auto max-h-[90vh] overflow-y-auto"
+        className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl p-6 sm:p-7 z-10 my-auto max-h-[90vh] overflow-y-auto"
       >
         <button
           onClick={onClose}
@@ -131,7 +156,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 flex items-center justify-between">
-              <span className="text-zinc-400">Nível de Acesso:</span>
+              <span className="text-zinc-400">Perfil:</span>
               <span className="px-2.5 py-0.5 rounded-full font-extrabold text-[11px] bg-purple-500/20 text-purple-300 border border-purple-500/30 uppercase">
                 {currentUser.role.replace('_', ' ')}
               </span>
@@ -151,45 +176,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onClick={onClose}
                 className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer"
               >
-                Continuar no App
+                Continuar
               </button>
             </div>
           </div>
         ) : (
           <div>
-            {/* Header Tabs */}
-            <div className="flex items-center gap-1.5 p-1 bg-zinc-900 rounded-2xl border border-zinc-800 mb-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setMessage(null);
-                }}
-                className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  mode === 'login'
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Entrar / Login
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register_customer');
-                  setMessage(null);
-                }}
-                className={`flex-1 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                  mode === 'register_customer'
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                Novo Cadastro (Cliente)
-              </button>
-            </div>
+            {/* Botões Principais: Entrar e Cadastrar */}
+            {mode !== 'forgot_password' && (
+              <div className="flex items-center gap-1.5 p-1 bg-zinc-900 rounded-2xl border border-zinc-800 mb-6 mr-8">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setMessage(null);
+                  }}
+                  className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                    mode === 'login'
+                      ? 'bg-purple-600 text-white shadow-md'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('register_customer');
+                    setMessage(null);
+                  }}
+                  className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                    mode === 'register_customer'
+                      ? 'bg-purple-600 text-white shadow-md'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Cadastrar
+                </button>
+              </div>
+            )}
 
-            {/* Notification alert */}
+            {/* Alerta de feedback */}
             <AnimatePresence>
               {message && (
                 <motion.div
@@ -207,48 +234,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
             </AnimatePresence>
 
-            {/* TAB 1: LOGIN */}
+            {/* MODO 1: ENTRAR */}
             {mode === 'login' && (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <h3 className="text-xl font-black text-white">Identifique-se</h3>
+                  <h3 className="text-xl font-black text-white">Acessar sua Conta</h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Acesso para Criador, Lojistas, Gerentes ou Clientes já cadastrados.
+                    Entre com seu e-mail e senha para continuar.
                   </p>
-                </div>
-
-                {/* Atalho Especial Super Admin Arlei */}
-                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-950/40 via-amber-950/20 to-purple-950/40 border border-amber-500/30 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                      <Shield className="w-3.5 h-3.5" />
-                      <span>Acesso Rápido: Criador & Super Admin</span>
-                    </span>
-                    <span className="text-[10px] text-zinc-400 font-mono">
-                      arleisilverio41@gmail.com
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleQuickLoginAsArlei}
-                    disabled={loading}
-                    className="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md transition-all"
-                  >
-                    <span>Entrar como Arlei (Criador do App)</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="relative flex items-center justify-center my-3">
-                  <span className="absolute inset-x-0 h-px bg-zinc-800" />
-                  <span className="relative bg-zinc-950 px-3 text-[10px] text-zinc-500 uppercase tracking-wider">
-                    ou digite seu e-mail
-                  </span>
                 </div>
 
                 <div>
                   <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                    E-mail Cadastrado *
+                    E-mail
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -264,9 +262,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                    Senha / Código de Acesso
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-zinc-300">
+                      Senha
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetEmail(loginEmail);
+                        setMessage(null);
+                        setMode('forgot_password');
+                      }}
+                      className="text-[11px] font-bold text-purple-400 hover:text-purple-300 hover:underline cursor-pointer"
+                    >
+                      Perdi a senha
+                    </button>
+                  </div>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
@@ -277,9 +288,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
                     />
                   </div>
-                  <span className="text-[10px] text-zinc-500 mt-1 block">
-                    (Se for o seu primeiro acesso, informe o email para localizar sua conta)
-                  </span>
                 </div>
 
                 <button
@@ -287,18 +295,87 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={loading}
                   className="w-full py-3.5 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow-lg shadow-purple-950/50 cursor-pointer transition-all"
                 >
-                  {loading ? 'Entrando...' : 'Acessar Conta'}
+                  {loading ? 'Entrando...' : 'Entrar'}
                 </button>
               </form>
             )}
 
-            {/* TAB 2: REGISTER CUSTOMER */}
+            {/* MODO 2: PERDI A SENHA */}
+            {mode === 'forgot_password' && (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setMessage(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Voltar para o Login</span>
+                </button>
+
+                <div>
+                  <h3 className="text-xl font-black text-white flex items-center gap-2">
+                    <KeyRound className="w-5 h-5 text-purple-400" />
+                    <span>Recuperar Senha</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Informe seu e-mail cadastrado e defina uma nova senha de acesso.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                    Seu E-mail Cadastrado *
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      placeholder="seuemail@exemplo.com"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                    Nova Senha *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Digite sua nova senha"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3.5 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow-lg shadow-purple-950/50 cursor-pointer transition-all"
+                >
+                  {loading ? 'Redefinindo...' : 'Redefinir Senha'}
+                </button>
+              </form>
+            )}
+
+            {/* MODO 3: CADASTRAR */}
             {mode === 'register_customer' && (
               <form onSubmit={handleRegisterSubmit} className="space-y-4">
                 <div>
-                  <h3 className="text-xl font-black text-white">Criar Conta de Cliente</h3>
+                  <h3 className="text-xl font-black text-white">Criar Nova Conta</h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Cadastre-se uma única vez para salvar seus endereços e agilizar seus pedidos no delivery!
+                    Preencha seus dados para fazer pedidos com rapidez.
                   </p>
                 </div>
 
@@ -332,25 +409,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                    E-mail para Login *
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="seuemail@exemplo.com"
-                    value={custEmail}
-                    onChange={(e) => setCustEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                      E-mail *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="seuemail@exemplo.com"
+                      value={custEmail}
+                      onChange={(e) => setCustEmail(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                      Senha *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="••••••••"
+                      value={custPassword}
+                      onChange={(e) => setCustPassword(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
                 </div>
 
                 {/* Endereço de Entrega */}
                 <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-3">
                   <span className="text-xs font-bold text-purple-300 flex items-center gap-1.5 uppercase tracking-wider">
                     <MapPin className="w-3.5 h-3.5" />
-                    <span>Endereço Principal para Entrega (Opcional):</span>
+                    <span>Endereço de Entrega (Opcional):</span>
                   </span>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -384,7 +477,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     />
                     <input
                       type="text"
-                      placeholder="Complemento / Apto / Ref."
+                      placeholder="Complemento / Ref."
                       value={custReference}
                       onChange={(e) => setCustReference(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500"
@@ -398,7 +491,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   className="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg shadow-emerald-950/50 cursor-pointer transition-all flex items-center justify-center gap-2"
                 >
                   <UserPlus className="w-4 h-4" />
-                  <span>{loading ? 'Cadastrando...' : 'Concluir Cadastro & Entrar'}</span>
+                  <span>{loading ? 'Cadastrando...' : 'Cadastrar'}</span>
                 </button>
               </form>
             )}

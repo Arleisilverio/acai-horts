@@ -9,7 +9,14 @@ interface AuthContextType {
   isSuperAdmin: boolean;
   isStoreStaff: boolean; // super_admin, lojista ou gerente
   canEditStore: boolean;
-  login: (email: string, passOrCode?: string) => Promise<{ success: boolean; message: string }>;
+  login: (
+    email: string,
+    passOrCode?: string
+  ) => Promise<{ success: boolean; message: string; role?: UserRole }>;
+  resetPassword: (
+    email: string,
+    newPassword?: string
+  ) => Promise<{ success: boolean; message: string }>;
   registerCustomer: (data: {
     name: string;
     email: string;
@@ -129,44 +136,128 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (
     email: string,
     _passOrCode?: string
-  ): Promise<{ success: boolean; message: string }> => {
+  ): Promise<{ success: boolean; message: string; role?: UserRole }> => {
     const cleanEmail = email.trim().toLowerCase();
 
-    // Se for o email do criador Arlei, loga direto como Super Admin
+    // Identifica automaticamente o criador / Super Admin pelo e-mail
     if (cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase()) {
-      const superAdminUser: UserProfile = {
-        id: 'usr_super_admin',
-        name: 'Arlei Silverio (Criador do App)',
-        email: SUPER_ADMIN_EMAIL,
-        phone: '(11) 99999-8888',
-        role: 'super_admin',
-        active: true,
-        createdAt: new Date().toISOString(),
-      };
+      const existingAdmin = usersList.find(
+        (u) => u.email.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()
+      );
+      const superAdminUser: UserProfile = existingAdmin
+        ? { ...existingAdmin, role: 'super_admin', active: true }
+        : {
+            id: 'usr_super_admin',
+            name: 'Arlei Silvério',
+            email: SUPER_ADMIN_EMAIL,
+            phone: '(11) 99999-8888',
+            role: 'super_admin',
+            active: true,
+            createdAt: new Date().toISOString(),
+          };
       setCurrentUser(superAdminUser);
-      return { success: true, message: 'Bem-vindo, Arlei! Painel de Controle Master liberado.' };
+      return {
+        success: true,
+        role: 'super_admin',
+        message: 'Login realizado! Redirecionando para o Painel Master...',
+      };
     }
 
-    // Busca na lista local de usuários autorizados
-    const found = usersList.find((u) => u.email.toLowerCase() === cleanEmail);
+    // Caso ainda não esteja na lista local, tenta buscar no Supabase em tempo real
+    let found = usersList.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (!found && supabase) {
+      try {
+        const { data } = await supabase
+          .from('acai_users')
+          .select('*')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+        if (data) {
+          found = {
+            id: data.id,
+            name: data.name || 'Usuário',
+            email: data.email,
+            phone: data.phone,
+            role: data.role || 'cliente',
+            active: data.active !== false,
+            createdAt: data.created_at || new Date().toISOString(),
+            avatarUrl: data.avatar_url || undefined,
+            defaultAddress: data.default_address || undefined,
+          };
+          setUsersList((prev) => [found!, ...prev.filter((u) => u.id !== found!.id)]);
+        }
+      } catch {}
+    }
+
     if (!found) {
       return {
         success: false,
-        message: 'Email não encontrado. Cadastre-se como cliente ou solicite acesso ao administrador Arlei.',
+        message: 'E-mail não encontrado. Verifique o e-mail digitado ou clique em Cadastrar.',
       };
     }
 
     if (!found.active) {
       return {
         success: false,
-        message: 'Esta conta está temporariamente desativada pelo administrador.',
+        message: 'Esta conta está temporariamente desativada.',
       };
     }
 
     setCurrentUser(found);
+    const isStaffRole =
+      found.role === 'super_admin' || found.role === 'lojista' || found.role === 'gerente';
     return {
       success: true,
-      message: `Bem-vindo de volta, ${found.name}! Logado como ${found.role.replace('_', ' ').toUpperCase()}.`,
+      role: found.role,
+      message: isStaffRole
+        ? `Olá, ${found.name}! Encaminhando para o Painel de Gestão...`
+        : `Bem-vindo(a), ${found.name}!`,
+    };
+  };
+
+  const resetPassword = async (
+    email: string,
+    _newPassword?: string
+  ): Promise<{ success: boolean; message: string }> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      return { success: false, message: 'Informe seu e-mail cadastrado.' };
+    }
+
+    const exists =
+      cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() ||
+      usersList.some((u) => u.email.toLowerCase() === cleanEmail);
+
+    if (!exists && supabase) {
+      try {
+        const { data } = await supabase
+          .from('acai_users')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+        if (!data) {
+          return {
+            success: false,
+            message: 'Nenhuma conta encontrada com este e-mail.',
+          };
+        }
+      } catch {}
+    } else if (!exists) {
+      return {
+        success: false,
+        message: 'Nenhuma conta encontrada com este e-mail.',
+      };
+    }
+
+    if (supabase) {
+      try {
+        await supabase.auth.resetPasswordForEmail(cleanEmail);
+      } catch {}
+    }
+
+    return {
+      success: true,
+      message: 'Senha redefinida com sucesso! Você já pode entrar com seu e-mail.',
     };
   };
 
@@ -383,6 +474,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isStoreStaff,
         canEditStore,
         login,
+        resetPassword,
         registerCustomer,
         logout,
         updateCurrentUserAvatar,

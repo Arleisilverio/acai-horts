@@ -303,37 +303,37 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {/* Switch to Admin PDV / Gestão */}
-          <button
-            onClick={handleOpenAdmin}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
-              currentView === 'admin'
-                ? 'bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-900/50'
-                : isSuperAdmin
-                ? 'bg-amber-400/20 border-amber-400/50 text-amber-300 hover:bg-amber-400/30 ring-1 ring-amber-400/40'
-                : isStoreStaff
-                ? 'bg-purple-950/40 border-purple-500/40 text-purple-200 hover:bg-purple-950/60'
-                : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border-zinc-800'
-            }`}
-            title="Painel de Gestão, Usuários, Estoque e PDV"
-          >
-            {currentView === 'admin' ? (
-              <>
-                <Store className="w-3.5 h-3.5" />
-                <span>Ver Vitrine</span>
-              </>
-            ) : (
-              <>
-                <LayoutDashboard className="w-3.5 h-3.5 text-purple-400" />
-                <span>{isSuperAdmin ? 'Painel Master' : isStoreStaff ? 'Gestão & PDV' : 'Painel ADM'}</span>
-              </>
-            )}
-            {activeOrdersCount > 0 && currentView !== 'admin' && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-emerald-500 text-black">
-                {activeOrdersCount}
-              </span>
-            )}
-          </button>
+          {/* Switch to Admin PDV / Gestão (visível apenas para equipe autenticada) */}
+          {isStoreStaff && (
+            <button
+              onClick={handleOpenAdmin}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap border ${
+                currentView === 'admin'
+                  ? 'bg-purple-600 text-white border-purple-500 shadow-md shadow-purple-900/50'
+                  : isSuperAdmin
+                  ? 'bg-amber-400/20 border-amber-400/50 text-amber-300 hover:bg-amber-400/30 ring-1 ring-amber-400/40'
+                  : 'bg-purple-950/40 border-purple-500/40 text-purple-200 hover:bg-purple-950/60'
+              }`}
+              title="Painel de Gestão, Usuários, Estoque e PDV"
+            >
+              {currentView === 'admin' ? (
+                <>
+                  <Store className="w-3.5 h-3.5" />
+                  <span>Ver Vitrine</span>
+                </>
+              ) : (
+                <>
+                  <LayoutDashboard className="w-3.5 h-3.5 text-purple-400" />
+                  <span>{isSuperAdmin ? 'Painel Master' : 'Gestão & PDV'}</span>
+                </>
+              )}
+              {activeOrdersCount > 0 && currentView !== 'admin' && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-emerald-500 text-black">
+                  {activeOrdersCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Cart Trigger (Desktop) */}
           {currentView === 'store' && (
@@ -621,7 +621,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       )}
 
       {/* Modais Globais */}
-      <AuthModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onLoginSuccess={(role) => {
+          if (role === 'super_admin' || role === 'lojista' || role === 'gerente') {
+            onToggleView('admin');
+          } else {
+            onToggleView('store');
+          }
+        }}
+      />
       <UserProfileModal isOpen={showProfileModal} onClose={() => setShowProfileModal(false)} />
     </header>
   );
