@@ -40,12 +40,18 @@ import {
   MessageSquare,
   Camera,
   Upload,
+  BellRing,
+  UserPlus,
+  XCircle,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface AdminDashboardProps {
   orders: Order[];
   onUpdateOrderStatus: (orderId: string, newStatus: OrderStatus) => void;
+  onDispatchOrder: (orderId: string, driverId?: string, driverName?: string) => void;
   onBackToStore: () => void;
   onResetSeedData: () => void;
 }
@@ -64,6 +70,7 @@ const CATEGORY_LABELS: Record<TransactionCategory, { label: string; color: strin
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   orders,
   onUpdateOrderStatus,
+  onDispatchOrder,
   onBackToStore,
   onResetSeedData,
 }) => {
@@ -90,15 +97,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     getOrderMessagesCount,
   } = useStore();
 
-  const { isSuperAdmin, currentUser } = useAuth();
+  const { isSuperAdmin, currentUser, usersList, addUserByAdmin, updateUserRole, removeUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState<
-    'financeiro' | 'estoque' | 'kanban' | 'pagina' | 'usuarios'
+    'financeiro' | 'estoque' | 'kanban' | 'pagina' | 'entregadores' | 'usuarios'
   >(isSuperAdmin ? 'usuarios' : 'financeiro');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState<Order | null>(null);
   const [selectedChatOrder, setSelectedChatOrder] = useState<Order | null>(null);
   const [txFilter, setTxFilter] = useState<'todos' | 'receita' | 'despesa'>('todos');
+
+  // Gestão de Entregadores (cadastro pelo lojista + atribuição por pedido)
+  const [newDriverName, setNewDriverName] = useState('');
+  const [newDriverEmail, setNewDriverEmail] = useState('');
+  const [newDriverPhone, setNewDriverPhone] = useState('');
+  const [driverSuccessMsg, setDriverSuccessMsg] = useState('');
+  const [selectedDriverByOrder, setSelectedDriverByOrder] = useState<Record<string, string>>({});
+
+  const driversList = usersList.filter((u) => u.role === 'entregador');
+  const activeDrivers = driversList.filter((d) => d.active);
+
+  const handleRegisterDriver = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDriverName.trim() || !newDriverEmail.trim()) return;
+    addUserByAdmin({
+      name: newDriverName.trim(),
+      email: newDriverEmail.trim().toLowerCase(),
+      phone: newDriverPhone.trim(),
+      role: 'entregador',
+      active: true,
+    });
+    setDriverSuccessMsg(
+      `Entregador ${newDriverName.trim()} cadastrado! Ele já pode entrar com o e-mail ${newDriverEmail.trim().toLowerCase()}.`
+    );
+    setNewDriverName('');
+    setNewDriverEmail('');
+    setNewDriverPhone('');
+    setTimeout(() => setDriverSuccessMsg(''), 6000);
+  };
 
   // New Financial Transaction Form state
   const [showTxModal, setShowTxModal] = useState(false);
@@ -154,7 +190,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Group orders for Kanban
   const newOrders = filteredOrders.filter((o) => o.status === 'novo');
   const prepOrders = filteredOrders.filter((o) => o.status === 'em_preparo');
-  const deliveryOrders = filteredOrders.filter((o) => o.status === 'em_entrega');
+  const deliveryOrders = filteredOrders.filter(
+    (o) => o.status === 'em_entrega' || o.status === 'entregador_chegou'
+  );
   const doneOrders = filteredOrders.filter((o) => o.status === 'entregue');
 
   // Expenses breakdown by category
@@ -468,6 +506,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             >
               <Edit3 className="w-4 h-4" />
               <span>4. Configurações da Loja & Entregas</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('entregadores')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                activeTab === 'entregadores'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'text-emerald-300 hover:text-white'
+              }`}
+            >
+              <Bike className="w-4 h-4" />
+              <span>5. Entregadores ({driversList.length})</span>
             </button>
           </div>
         </div>
@@ -1189,6 +1239,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                             </div>
                           ))}
                         </div>
+                        {/* Seleção de Entregador (Escolha Direta ou Fila Aberta) para Delivery */}
+                        {ord.customer.orderType === 'delivery' && (
+                          <div className="p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800 space-y-1.5">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
+                              <Bike className="w-3 h-3 text-emerald-400" />
+                              <span>Despachar para:</span>
+                            </label>
+                            <select
+                              value={selectedDriverByOrder[ord.id] || ''}
+                              onChange={(e) =>
+                                setSelectedDriverByOrder((prev) => ({
+                                  ...prev,
+                                  [ord.id]: e.target.value,
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-[11px] font-semibold text-white focus:outline-none focus:border-emerald-500"
+                            >
+                              <option value="">
+                                ⏳ Fila Aberta (Qualquer Entregador Aceita)
+                              </option>
+                              {activeDrivers.map((drv) => (
+                                <option key={drv.id} value={drv.id}>
+                                  🛵 {drv.name} (Atribuir Direto)
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs">
                           <span className="font-extrabold text-white">
                             R$ {ord.total.toFixed(2).replace('.', ',')}
@@ -1214,12 +1293,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <Printer className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() =>
-                                onUpdateOrderStatus(
-                                  ord.id,
-                                  ord.customer.orderType === 'balcao' ? 'entregue' : 'em_entrega'
-                                )
-                              }
+                              onClick={() => {
+                                if (ord.customer.orderType === 'balcao') {
+                                  onUpdateOrderStatus(ord.id, 'entregue');
+                                } else {
+                                  const chosenId = selectedDriverByOrder[ord.id];
+                                  const chosenDriver = activeDrivers.find((d) => d.id === chosenId);
+                                  onDispatchOrder(ord.id, chosenDriver?.id, chosenDriver?.name);
+                                }
+                              }}
                               className={`px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1 cursor-pointer ${
                                 ord.customer.orderType === 'balcao'
                                   ? 'bg-emerald-500 hover:bg-emerald-400 text-black'
@@ -1260,7 +1342,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-extrabold text-purple-300">{ord.code}</span>
-                          {getPaymentIcon(ord.paymentMethod)}
+                          {ord.status === 'entregador_chegou' ? (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black flex items-center gap-1 animate-pulse">
+                              <BellRing className="w-3 h-3" />
+                              <span>No Local</span>
+                            </span>
+                          ) : (
+                            getPaymentIcon(ord.paymentMethod)
+                          )}
                         </div>
                         <div>
                           <h4 className="text-sm font-bold text-white">{ord.customer.name}</h4>
@@ -1269,12 +1358,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               {ord.customer.address.street}, {ord.customer.address.number}
                             </p>
                           )}
+                          {ord.customer.orderType === 'delivery' && (
+                            <div className="mt-1.5">
+                              {ord.driverName ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                  <Bike className="w-3 h-3" />
+                                  <span>{ord.driverName}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                  ⏳ Na Fila Aberta (Aguardando Entregador)
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <div className="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs">
+                        <div className="flex items-center justify-between pt-2 border-t border-zinc-800 text-xs gap-1.5">
                           <span className="font-bold text-white">
                             R$ {ord.total.toFixed(2).replace('.', ',')}
                           </span>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
                             <button
                               onClick={() => setSelectedChatOrder(ord)}
                               className="relative p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-purple-300 hover:text-white cursor-pointer transition"
@@ -1287,6 +1390,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </span>
                               )}
                             </button>
+                            {ord.status === 'em_entrega' && (
+                              <button
+                                onClick={() => onUpdateOrderStatus(ord.id, 'entregador_chegou')}
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] flex items-center gap-1 cursor-pointer shadow"
+                                title="Notificar cliente que o entregador chegou no endereço"
+                              >
+                                <BellRing className="w-3.5 h-3.5" />
+                                <span>Chegou</span>
+                              </button>
+                            )}
                             <button
                               onClick={() => onUpdateOrderStatus(ord.id, 'entregue')}
                               className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
@@ -1601,6 +1714,222 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         )}
 
+        {/* =====================================================================
+            TAB 5: GESTÃO DE ENTREGADORES (CADASTRO, GANHOS E FILA)
+           ===================================================================== */}
+        {activeTab === 'entregadores' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Formulário de Cadastro de Novo Entregador */}
+            <form
+              onSubmit={handleRegisterDriver}
+              className="lg:col-span-4 p-6 rounded-3xl bg-zinc-900/90 border border-emerald-500/25 space-y-4 h-fit shadow-xl"
+            >
+              <div className="flex items-center gap-3 pb-3 border-b border-zinc-800">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-white">Cadastrar Entregador</h3>
+                  <p className="text-[11px] text-zinc-400">
+                    Ganha 100% da taxa de entrega · Acesso exclusivo
+                  </p>
+                </div>
+              </div>
+
+              {driverSuccessMsg && (
+                <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 font-semibold">
+                  {driverSuccessMsg}
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                  Nome Completo do Entregador *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Marcos Oliveira"
+                  value={newDriverName}
+                  onChange={(e) => setNewDriverName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                  E-mail de Login *
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="marcos.entregas@email.com"
+                    value={newDriverEmail}
+                    onChange={(e) => setNewDriverEmail(e.target.value)}
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1">
+                  WhatsApp / Telefone *
+                </label>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="(11) 98888-7777"
+                    value={newDriverPhone}
+                    onChange={(e) => setNewDriverPhone(e.target.value)}
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-500/20 transition"
+              >
+                <Bike className="w-4 h-4" />
+                <span>Cadastrar & Liberar Painel</span>
+              </button>
+
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                Ao fazer login com o e-mail cadastrado, o entregador entra direto no painel de rotas,
+                vê seus ganhos, conversa com o cliente e envia o aviso automático de <strong className="text-zinc-300">Cheguei!</strong>.
+              </p>
+            </form>
+
+            {/* Lista de Entregadores Cadastrados & Desempenho */}
+            <div className="lg:col-span-8 bg-zinc-900/80 border border-zinc-800 rounded-3xl overflow-hidden shadow-xl">
+              <div className="p-5 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <Bike className="w-4 h-4 text-emerald-400" />
+                    <span>Entregadores Cadastrados ({driversList.length})</span>
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Acompanhe entregas realizadas, taxas acumuladas (100% repasse) e liberação de acesso
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  {activeDrivers.length} ativo(s) para despacho
+                </span>
+              </div>
+
+              {driversList.length === 0 ? (
+                <div className="p-10 text-center space-y-2">
+                  <Bike className="w-10 h-10 text-zinc-600 mx-auto" />
+                  <p className="text-sm font-bold text-zinc-300">Nenhum entregador cadastrado ainda</p>
+                  <p className="text-xs text-zinc-500">
+                    Cadastre seu primeiro entregador ao lado usando nome, e-mail e telefone.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-zinc-950/80 border-b border-zinc-800 text-zinc-400 uppercase tracking-wider font-semibold">
+                      <tr>
+                        <th className="py-3.5 px-4">Entregador</th>
+                        <th className="py-3.5 px-4">Contato</th>
+                        <th className="py-3.5 px-4">Entregas</th>
+                        <th className="py-3.5 px-4">Ganhos (Taxas)</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4 text-right">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800">
+                      {driversList.map((drv) => {
+                        const drvDelivered = orders.filter(
+                          (o) => o.driverId === drv.id && o.status === 'entregue'
+                        );
+                        const drvActive = orders.filter(
+                          (o) =>
+                            o.driverId === drv.id &&
+                            (o.status === 'em_entrega' || o.status === 'entregador_chegou')
+                        );
+                        const drvEarnings = drvDelivered.reduce(
+                          (sum, o) => sum + (o.driverPayout ?? o.deliveryFee ?? 0),
+                          0
+                        );
+
+                        return (
+                          <tr key={drv.id} className="hover:bg-zinc-800/30 transition-colors">
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-black">
+                                  {drv.name.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                  <span className="font-bold text-white block">{drv.name}</span>
+                                  {drvActive.length > 0 && (
+                                    <span className="text-[10px] text-amber-300 font-bold">
+                                      🛵 {drvActive.length} em rota agora
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="font-mono text-zinc-300 block">{drv.email}</span>
+                              <span className="text-[11px] text-zinc-500">{drv.phone || '—'}</span>
+                            </td>
+                            <td className="py-3.5 px-4 font-bold text-white">
+                              {drvDelivered.length} concluída(s)
+                            </td>
+                            <td className="py-3.5 px-4 font-black text-emerald-400 tabular-nums">
+                              R$ {drvEarnings.toFixed(2).replace('.', ',')}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <button
+                                onClick={() => updateUserRole(drv.id, 'entregador', !drv.active)}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                                  drv.active
+                                    ? 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                                    : 'bg-red-500/20 text-red-300 hover:bg-red-500/30'
+                                }`}
+                              >
+                                {drv.active ? (
+                                  <>
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    <span>Ativo</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <XCircle className="w-3 h-3" />
+                                    <span>Bloqueado</span>
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <button
+                                onClick={() => {
+                                  if (confirm(`Deseja remover o entregador ${drv.name}?`)) {
+                                    removeUser(drv.id);
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-red-950/60 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                                title="Remover entregador"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* MODAL: LANÇAR NOVA RECEITA OU DESPESA */}
         {showTxModal &&
           createPortal(
@@ -1698,7 +2027,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <select
                     value={txCategory}
                     onChange={(e) => setTxCategory(e.target.value as TransactionCategory)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
                   >
                     {Object.entries(CATEGORY_LABELS).map(([key, val]) => (
                       <option key={key} value={key}>
@@ -1717,7 +2046,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <select
                     value={txPaymentMethod}
                     onChange={(e) => setTxPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
                   >
                     <option value="pix">PIX</option>
                     <option value="cartao_debito">Cartão de Débito</option>
@@ -1733,7 +2062,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <select
                     value={txStatus}
                     onChange={(e) => setTxStatus(e.target.value as 'pago' | 'pendente')}
-                    className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
                   >
                     <option value="pago">Pago / Liquidado</option>
                     <option value="pendente">Pendente (A Pagar)</option>
