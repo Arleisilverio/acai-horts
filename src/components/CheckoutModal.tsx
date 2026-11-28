@@ -29,6 +29,7 @@ interface CheckoutModalProps {
   onClose: () => void;
   items: CustomAcaiItem[];
   onOrderCompleted: (newOrder: Order) => void;
+  onTrackOrder?: () => void;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -36,6 +37,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onClose,
   items,
   onOrderCompleted,
+  onTrackOrder,
 }) => {
   const {
     neighborhoods,
@@ -44,6 +46,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     posMode,
     addTransaction,
     getOrderMessagesCount,
+    sendOrderMessage,
   } = useStore();
   const { currentUser, isStoreStaff } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -203,6 +206,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     deductStockForOrder(items);
     onOrderCompleted(newOrder);
     setConfirmedOrder(newOrder);
+
+    // Envia mensagem automática de confirmação para o cliente no chat/rastreamento
+    sendOrderMessage(
+      newOrder.id,
+      `🎉 Pedido ${newOrder.code} recebido! Nossa equipe já recebeu seu pedido e em breve começará o preparo.`,
+      'lojista',
+      storeSettings.storeName || 'Açaí Express'
+    );
 
     // Registra entrada no financeiro / caixa da loja
     addTransaction({
@@ -384,6 +395,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </div>
 
             <div className="mt-8 flex flex-col gap-3 w-full max-w-md">
+              {onTrackOrder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleResetModal();
+                    onTrackOrder();
+                  }}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-black font-black text-sm flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-500/20"
+                >
+                  <span>📍 Acompanhar Meu Pedido ao Vivo</span>
+                </button>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
@@ -610,7 +634,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       placeholder="Ex: Rua das Palmeiras"
                       value={street}
                       onChange={(e) => setStreet(e.target.value)}
-                      className="w-full px-4 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
                     />
                   </div>
 
@@ -624,7 +648,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       placeholder="Ex: 342"
                       value={number}
                       onChange={(e) => setNumber(e.target.value)}
-                      className="w-full px-4 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                      className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
                     />
                   </div>
                 </div>
@@ -638,7 +662,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     placeholder="Ex: Apto 12, Bloco B ou Próximo à padaria"
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
-                    className="w-full px-4 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
+                    className="w-full px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-purple-500"
                   />
                 </div>
               </div>

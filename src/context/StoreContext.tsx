@@ -69,7 +69,7 @@ interface StoreContextType {
   sendOrderMessage: (
     orderId: string,
     message: string,
-    senderRole: 'lojista' | 'cliente',
+    senderRole: 'lojista' | 'cliente' | 'entregador',
     senderName: string
   ) => Promise<void>;
   getOrderMessages: (orderId: string) => OrderMessage[];
@@ -101,6 +101,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [posMode, setPosMode] = useState<'delivery' | 'balcao'>('delivery');
   const [isTotemMode, setIsTotemMode] = useState<boolean>(false);
   const [isCloudSynced, setIsCloudSynced] = useState<boolean>(isSupabaseConfigured);
+
+  // Ao fazer logout, limpa imediatamente modos administrativos na tela
+  useEffect(() => {
+    const handleLogoutReset = () => {
+      setIsEditMode(false);
+      setPosMode('delivery');
+      setIsTotemMode(false);
+    };
+    window.addEventListener('acai:user-logout', handleLogoutReset);
+    return () => window.removeEventListener('acai:user-logout', handleLogoutReset);
+  }, []);
 
   const [orderMessages, setOrderMessages] = useState<OrderMessage[]>(() =>
     loadFromStorage('acai_order_messages_v1', [])
@@ -177,12 +188,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     async function loadCloudData() {
       try {
+        // Tentar tabela com prefixo acai_ ou padrão
         const { data: remoteSettings } = await supabase!
           .from('acai_store_settings')
           .select('*')
           .single();
 
         if (remoteSettings) {
+          // map snake_case to camelCase
           setStoreSettings((prev) => ({
             ...prev,
             storeName: remoteSettings.store_name || prev.storeName,
@@ -762,7 +775,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const sendOrderMessage = async (
     orderId: string,
     message: string,
-    senderRole: 'lojista' | 'cliente',
+    senderRole: 'lojista' | 'cliente' | 'entregador',
     senderName: string
   ) => {
     const newMsg: OrderMessage = {
@@ -791,6 +804,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
   };
+
+  // Escuta disparos automáticos de notificação de status de pedido
+  useEffect(() => {
+    const handleAutoOrderMsg = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (!detail?.orderId || !detail?.message) return;
+      sendOrderMessage(
+        detail.orderId,
+        detail.message,
+        detail.senderRole || 'lojista',
+        detail.senderName || storeSettings.storeName || 'Açaí Express'
+      );
+    };
+    window.addEventListener('acai:auto-order-message', handleAutoOrderMsg);
+    return () => window.removeEventListener('acai:auto-order-message', handleAutoOrderMsg);
+  }, [storeSettings.storeName]);
 
   const getOrderMessages = (orderId: string) => {
     return orderMessages.filter((m) => m.orderId === orderId);
